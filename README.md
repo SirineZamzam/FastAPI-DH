@@ -263,3 +263,6 @@ FastAPI-DH/
 ├── .gitignore
 ├── README.md
 └── requirements.txt
+```
+
+## Author: Sirine SZ
