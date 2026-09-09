@@ -15,7 +15,7 @@ Base.metadata.create_all(bind=engine)
 
 
 app = FastAPI(
-    title="KINDA API",
+    title="FastAPI",
     description="Authentication and User Management API",
     version="1.0.0",
 )
