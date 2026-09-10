@@ -10,6 +10,7 @@ import {
   Phone,
   Mail,
   MapPin,
+  Sparkles,
 } from "lucide-react";
 import Sidebar from "../components/Sidebar";
 import {
@@ -67,6 +68,10 @@ function AdminUsers() {
   const [totalUsers, setTotalUsers] = useState(0);
 
   const [showFilters, setShowFilters] = useState(false);
+
+  // AI summary loading state
+  const [aiLoadingUserId, setAiLoadingUserId] =
+    useState<number | null>(null);
 
   // Popup state
   const [showUserForm, setShowUserForm] =
@@ -453,6 +458,108 @@ function AdminUsers() {
 
   /*
    * -------------------------------------------------------
+   * AI USER SUMMARY
+   * -------------------------------------------------------
+   */
+
+  async function generateAISummary(user: AdminUser) {
+    const token = getToken();
+
+    if (!token) {
+      navigate("/login");
+      return;
+    }
+
+    /*
+     * Prevent multiple AI requests at the same time.
+     */
+    if (aiLoadingUserId !== null) {
+      return;
+    }
+
+    setAiLoadingUserId(user.id);
+
+    try {
+      const response = await fetch(
+        `${API_URL}/users/${user.id}/ai-summary`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const data =
+        await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          data?.detail ||
+            "Unable to generate the AI summary."
+        );
+      }
+
+      if (
+        !data?.summary ||
+        typeof data.summary !== "string"
+      ) {
+        throw new Error(
+          "The AI returned an invalid response."
+        );
+      }
+
+      await Swal.fire({
+        title: "AI Profile Summary",
+        html: `
+          <div class="kinda-ai-summary">
+            <div class="kinda-ai-user">
+              ${user.first_name} ${user.last_name}
+            </div>
+
+            <p>${data.summary}</p>
+          </div>
+        `,
+        icon: "success",
+        background: "#063467",
+        color: "#ffffff",
+        confirmButtonText: "Done",
+        confirmButtonColor: "#58c0db",
+        customClass: {
+          popup: "kinda-alert",
+          title: "kinda-alert-title",
+          htmlContainer: "kinda-alert-text",
+        },
+      });
+    } catch (error) {
+      console.error(
+        "Unable to generate AI summary:",
+        error
+      );
+
+      await Swal.fire({
+        title: "AI summary unavailable",
+        text:
+          error instanceof Error
+            ? error.message
+            : "The AI service is currently unavailable. Please try again later.",
+        icon: "error",
+        background: "#063467",
+        color: "#ffffff",
+        confirmButtonColor: "#58c0db",
+        customClass: {
+          popup: "kinda-alert",
+          title: "kinda-alert-title",
+          htmlContainer: "kinda-alert-text",
+        },
+      });
+    } finally {
+      setAiLoadingUserId(null);
+    }
+  }
+
+  /*
+   * -------------------------------------------------------
    * FILTER STATE
    * -------------------------------------------------------
    */
@@ -815,6 +922,39 @@ function AdminUsers() {
                     {/* ACTIONS */}
 
                     <div className="user-actions">
+                      {/* AI SUMMARY */}
+
+                      <button
+                        type="button"
+                        title="Generate AI summary"
+                        onClick={() =>
+                          generateAISummary(
+                            user
+                          )
+                        }
+                        disabled={
+                          aiLoadingUserId !==
+                            null
+                        }
+                        className={
+                          aiLoadingUserId ===
+                          user.id
+                            ? "ai-loading"
+                            : ""
+                        }
+                      >
+                        {aiLoadingUserId ===
+                        user.id ? (
+                          <span className="ai-spinner" />
+                        ) : (
+                          <Sparkles
+                            size={16}
+                          />
+                        )}
+                      </button>
+
+                      {/* EDIT */}
+
                       <button
                         type="button"
                         title="Edit user"
@@ -824,6 +964,8 @@ function AdminUsers() {
                       >
                         <Pencil size={16} />
                       </button>
+
+                      {/* DELETE */}
 
                       <button
                         type="button"

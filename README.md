@@ -1,6 +1,6 @@
 # FastAPI-DH
 
-A production-style authentication and user management system built with FastAPI, PostgreSQL, JWT authentication, password hashing, role-based authorization, Pydantic validation, and a React frontend.
+A production-style authentication and user management system built with FastAPI, PostgreSQL, JWT authentication, password hashing, role-based authorization, Pydantic validation, AI-powered user summaries, and a React frontend.
 
 ## Features
 
@@ -20,6 +20,8 @@ A production-style authentication and user management system built with FastAPI,
 - PostgreSQL database
 - Swagger API documentation
 - React frontend
+- AI-powered user profile summaries
+- AI request rate limiting
 
 ## User Roles
 
@@ -66,6 +68,7 @@ Admins can:
 - Update users
 - Change user roles
 - Soft-delete users
+- Generate AI-powered summaries for active users
 
 ## Technologies
 
@@ -77,8 +80,9 @@ Admins can:
 - SQLAlchemy
 - Pydantic
 - JWT
-- Password hashing
+- Argon2 password hashing
 - Uvicorn
+- OpenAI API
 
 ### Frontend
 
@@ -101,168 +105,100 @@ Admins can:
 | GET | `/users` | Admin | Get users with pagination/filtering |
 | PUT | `/users/{id}` | Admin | Update another user |
 | DELETE | `/users/{id}` | Admin | Soft-delete user |
+| POST | `/users/{id}/ai-summary` | Admin | Generate an AI-powered user summary |
 | GET | `/stats/count` | Public | Count active users |
 | GET | `/stats/average-age` | Public | Average age |
 | GET | `/stats/top-cities` | Public | Top 3 cities |
 
-## Security
+## AI Feature
 
-The application uses JWT authentication and role-based authorization.
+### AI-Powered User Profile Summary
 
-Passwords are never stored as plain text. Passwords are hashed before being stored in the database.
+The application includes an AI-powered feature integrated directly into the admin user management workflow.
 
-Public registration automatically creates users with the `client` role. Users cannot assign themselves the `admin` role during registration.
+An administrator can click the AI Summary button for an active user. The backend sends a limited set of profile information to the AI service, receives a short summary, validates the response, and returns it to the frontend.
 
-Clients cannot modify their own role.
+The feature is designed to provide a quick overview of a user's basic profile information without requiring the administrator to manually interpret multiple fields.
 
-Admins can create and update users and can assign either `admin` or `client` roles.
+### How It Works
 
-Soft-deleted users cannot log in and are excluded from normal user listings and statistics.
+The workflow is:
 
-## Validation
+1. An administrator opens the Users page.
+2. The administrator selects the AI Summary action for a user.
+3. The React frontend sends a request to the FastAPI backend.
+4. The backend verifies the administrator's JWT and role.
+5. The backend retrieves the selected active user.
+6. Only selected profile information is sent to the AI service.
+7. The AI generates a short 2–3 sentence summary.
+8. The backend validates the AI response.
+9. The summary is returned to the frontend and displayed to the administrator.
 
-The API validates:
+### Information Sent to the AI
 
-- Required fields
-- Email format
-- Email uniqueness
-- Phone format
-- Age range
-- Password requirements
-- User roles
+Only the following user information is sent:
 
-## Pagination and Filtering
+- First name
+- Last name
+- Age
+- City
+- Account type
 
-The `/users` endpoint supports pagination and filtering.
+Sensitive and unnecessary information is not sent to the AI service.
 
-Example:
+The following are intentionally excluded:
 
-`GET /users?page=1&limit=10`
+- Passwords
+- Password hashes
+- Email addresses
+- Phone numbers
+- JWT tokens
+- Database information
+- Soft-delete information
+- Other internal application data
 
-Filtering examples:
+### AI Provider and Model
 
-`GET /users?city=Beirut`
+The feature uses the OpenAI API through the official Python SDK and the Responses API.
 
-`GET /users?type=client`
+The application uses the configured GPT-5.6 Luna model for generating the summaries.
 
-`GET /users?age=25`
+The API key is stored only in the backend environment configuration and is never exposed to the React frontend.
 
-Multiple filters can be combined:
+### AI Output Validation
 
-`GET /users?city=Beirut&type=client&page=1&limit=10`
+AI output is not blindly trusted.
 
-## Error Handling
+The backend validates the returned summary and requires it to:
 
-The API uses appropriate HTTP status codes:
+- Exist
+- Be a string
+- Contain at least one character
+- Stay within the configured maximum length
 
-- `400` — Bad Request
-- `401` — Unauthorized
-- `403` — Forbidden
-- `404` — Not Found
-- `409` — Conflict
+The AI service also checks for an empty response before returning the result.
 
-Examples include invalid requests, authentication failures, insufficient permissions, missing users, and duplicate emails.
+### Cost and Token Control
 
-## API Documentation
+The AI request is intentionally kept small to control cost and unnecessary token usage.
 
-FastAPI provides automatic API documentation through Swagger UI.
+The prompt:
 
-After starting the backend, Swagger is available at:
+- Contains only the information required for the feature
+- Instructs the model not to invent information
+- Requests only 2–3 concise sentences
+- Uses a limited maximum output token value
 
-`http://localhost:8000/docs`
+This keeps the AI response short and predictable.
 
-## Testing
+### AI Failure Handling
 
-The API was tested through Swagger UI and the React frontend.
+If the AI service is unavailable or an unexpected error occurs, the backend does not expose internal error details.
 
-Testing includes:
-
-### Registration
-
-- Successful registration
-- Invalid email
-- Invalid phone
-- Invalid age
-- Empty first name
-- Empty last name
-- Duplicate email
-- Attempt to register with an admin role
-- Verification that public registration creates a client
-
-### Login
-
-- Successful login
-- Incorrect password
-- Nonexistent email
-- Soft-deleted user attempting to login
-
-### Authentication
-
-- Request without JWT
-- Invalid JWT
-- Expired JWT
-
-### Authorization
-
-- Admin accessing admin routes
-- Client attempting to access admin routes
-- Client attempting to modify another user
-- Client attempting to change their own role
-
-### Client Profile
-
-- Get own information
-- Update own information
-- Update own password
-- Attempt to change own role
-
-### Admin User Management
-
-- Admin creates a client
-- Admin creates an admin
-- Admin gets users
-- Pagination
-- Filtering
-- Pagination combined with filtering
-- Admin updates a user
-- Admin changes user role
-- Admin soft-deletes a user
-
-### Soft Delete
-
-- Deleted user no longer appears in `/users`
-- Deleted user cannot login
-- Deleted user is not included in statistics
-- Deleted user record remains in the database
-
-### Statistics
-
-- Total active users
-- Average age of active users
-- Top 3 cities
-
-## Project Structure
+Instead, it returns:
 
 ```text
-FastAPI-DH/
-│
-├── backend/
-│   ├── routes/
-│   ├── schemas/
-│   ├── services/
-│   ├── database/
-│   ├── security/
-│   ├── config/
-│   └── main.py
-│
-├── frontend/
-│   ├── src/
-│   ├── public/
-│   └── package.json
-│
-├── .gitignore
-├── README.md
-└── requirements.txt
+503 Service Unavailable
 ```
 
 ## Author: Sirine SZ
